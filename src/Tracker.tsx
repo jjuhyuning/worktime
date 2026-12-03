@@ -4,7 +4,7 @@ import { HolidayManager } from './components/HolidayManager';
 import { Summary } from './components/Summary';
 import { mergeHolidays, type HolidayOverride } from './lib/holidays';
 import { buildMonth, bulkFillPlan, summarize, type DayRecord } from './lib/month';
-import { exportJson, parseImport, type AppData, type DataStore } from './lib/store';
+import { archiveLegacyLocal, exportJson, parseImport, readLegacyLocal, type AppData, type DataStore } from './lib/store';
 import { addMonth, normalizeTime, todayKST } from './lib/time';
 
 interface Props {
@@ -53,6 +53,7 @@ export function Tracker({ store, userLabel, onLogout }: Props) {
     reload();
   }, [reload]);
 
+
   // 다른 기기에서 수정한 내용 반영: 화면으로 돌아올 때 다시 불러오기
   useEffect(() => {
     const onVis = () => {
@@ -83,6 +84,29 @@ export function Tracker({ store, userLabel, onLogout }: Props) {
       pending.current--;
     }
   }, []);
+
+  // 로그인 전에 이 브라우저에만 저장했던 기록이 있으면 계정으로 옮기기
+  const migrateChecked = useRef(false);
+  useEffect(() => {
+    if (store.kind !== 'supabase' || !data || migrateChecked.current) return;
+    migrateChecked.current = true;
+    const legacy = readLegacyLocal();
+    if (!legacy) return;
+    const ok = confirm(
+      `이 브라우저에만 저장된 기록이 있습니다 (근무 ${legacy.days.length}일, 공휴일 수정 ${legacy.holidays.length}건).\n` +
+        '로그인한 계정으로 옮길까요? 같은 날짜에 계정 기록이 있으면 그 날짜는 계정 기록을 유지합니다.',
+    );
+    if (!ok) return;
+    const existing = new Set(data.days.map((d) => d.date));
+    const existingHol = new Set(data.holidays.map((h) => h.date));
+    const days = legacy.days.filter((d) => !existing.has(d.date));
+    const hols = legacy.holidays.filter((h) => !existingHol.has(h.date));
+    persist(async () => {
+      await store.saveDays(days);
+      await store.saveHolidays(hols);
+      archiveLegacyLocal();
+    }).then(() => reload());
+  }, [data, store, persist, reload]);
 
   const saveDays = useCallback(
     (recs: DayRecord[]) => {

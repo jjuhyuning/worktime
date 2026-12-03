@@ -246,3 +246,13 @@ describe('시간 유틸', () => {
     expect(todayKST(new Date('2026-12-02T15:30:00Z'))).toBe('2026-12-03');
   });
 });
+
+describe('Supabase 주소 정리', async () => {
+  const { cleanSupabaseUrl } = await import('./store');
+  it('/rest/v1/ 이 붙어 있어도 기본 주소로', () => {
+    expect(cleanSupabaseUrl('https://abc.supabase.co/rest/v1/')).toBe('https://abc.supabase.co');
+    expect(cleanSupabaseUrl(' https://abc.supabase.co/ ')).toBe('https://abc.supabase.co');
+    expect(cleanSupabaseUrl('https://abc.supabase.co')).toBe('https://abc.supabase.co');
+    expect(cleanSupabaseUrl('')).toBeUndefined();
+  });
+});

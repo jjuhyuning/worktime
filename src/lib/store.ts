@@ -19,7 +19,14 @@ export interface DataStore {
 
 // ---------- Supabase ----------
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+/** "https://xxx.supabase.co/rest/v1/" 처럼 붙여넣어도 기본 주소만 사용 */
+export function cleanSupabaseUrl(raw: string | undefined): string | undefined {
+  const v = raw?.trim();
+  if (!v) return undefined;
+  return v.replace(/\/+$/, '').replace(/\/(rest|auth)\/v1$/, '');
+}
+
+const url = cleanSupabaseUrl(import.meta.env.VITE_SUPABASE_URL as string | undefined);
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const supabase: SupabaseClient | null = url && anonKey ? createClient(url, anonKey) : null;
@@ -130,6 +137,19 @@ export function localStore(): DataStore {
       writeLocal({ ...data, holidays: data.holidays.filter((h) => h.date !== date) });
     },
   };
+}
+
+/** 로그인 전(로컬 모드)에 이 브라우저에 쌓인 기록 — 계정으로 옮길 때 사용 */
+export function readLegacyLocal(): AppData | null {
+  const d = readLocal();
+  return d.days.length || d.holidays.length ? d : null;
+}
+
+/** 옮긴 뒤에는 백업 키로 이름만 바꿔 둠 (다시 묻지 않도록) */
+export function archiveLegacyLocal() {
+  const raw = localStorage.getItem(LS_KEY);
+  if (raw) localStorage.setItem(`${LS_KEY}:migrated-${Date.now()}`, raw);
+  localStorage.removeItem(LS_KEY);
 }
 
 // ---------- 내보내기 / 가져오기 ----------

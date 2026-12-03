@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { localStore, supabase, supabaseStore } from './lib/store';
 import { Tracker } from './Tracker';
 
+const local = localStore();
+
 export function App() {
-  if (!supabase) return <Tracker store={localStore()} />;
+  if (!supabase) return <Tracker store={local} />;
   return <AuthGate />;
 }
 
 function AuthGate() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const store = useMemo(() => supabaseStore(supabase!), []);
 
   useEffect(() => {
     supabase!.auth.getSession().then(({ data }) => setSession(data.session));
@@ -21,7 +24,7 @@ function AuthGate() {
   if (!session) return <Login />;
   return (
     <Tracker
-      store={supabaseStore(supabase!)}
+      store={store}
       userLabel={session.user.email ?? ''}
       onLogout={() => supabase!.auth.signOut()}
     />
