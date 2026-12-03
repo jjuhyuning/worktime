@@ -32,3 +32,9 @@ create policy "own rows" on public.work_days
 drop policy if exists "own rows" on public.holiday_overrides;
 create policy "own rows" on public.holiday_overrides
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- 로그인한 사용자에게 테이블 접근 권한 (RLS로 본인 행만 보임)
+-- 최근 Supabase 프로젝트는 자동으로 주지 않아 "permission denied for table" 오류가 남
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.work_days to authenticated;
+grant select, insert, update, delete on public.holiday_overrides to authenticated;
