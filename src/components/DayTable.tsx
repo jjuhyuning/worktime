@@ -10,7 +10,23 @@ interface Props {
   onChange: (rec: DayRecord) => void;
 }
 
+const SHORT_LABEL: Record<UserDayType, string> = { 정상: '정상', 오전반차: '오전반', 오후반차: '오후반', 연차: '연차' };
+
+/** 폰 화면 여부 (좁은 화면에서는 유형 이름을 줄여서 표시) */
+function useIsMobile(): boolean {
+  const query = '(max-width: 640px)';
+  const [mobile, setMobile] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setMobile(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return mobile;
+}
+
 export function DayTable({ rows, today, onChange }: Props) {
+  const mobile = useIsMobile();
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (date: string) =>
     setOpen((prev) => {
@@ -42,6 +58,7 @@ export function DayTable({ rows, today, onChange }: Props) {
           open={open.has(r.date)}
           onToggle={() => toggle(r.date)}
           onChange={onChange}
+          mobile={mobile}
         />
       ))}
     </div>
@@ -54,9 +71,10 @@ interface RowProps {
   open: boolean;
   onToggle: () => void;
   onChange: (rec: DayRecord) => void;
+  mobile: boolean;
 }
 
-function DayRowView({ row, isToday, open, onToggle, onChange }: RowProps) {
+function DayRowView({ row, isToday, open, onToggle, onChange, mobile }: RowProps) {
   const { record: rec, type } = row;
   const off = type === '주말' || type === '공휴일';
   const work = isWorkType(type);
@@ -106,7 +124,7 @@ function DayRowView({ row, isToday, open, onToggle, onChange }: RowProps) {
         onChange={(e) => set({ type: e.target.value as UserDayType })}
       >
         {USER_DAY_TYPES.map((t) => (
-          <option key={t} value={t}>{t}</option>
+          <option key={t} value={t}>{mobile ? SHORT_LABEL[t] : t}</option>
         ))}
       </select>
       <TimeInput className="c-pin" label="계획 출근" value={rec.planIn} disabled={!work} onCommit={(v) => set({ planIn: v })} />
